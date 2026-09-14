@@ -1,9 +1,9 @@
 #ifndef SYNCH_H
 #define SYNCH_H
 
-#include "tcb.h"
 #include <stdint.h>
 #include "config.h"
+#include "tcb.h"
 
 typedef struct Mutex{
     TCB* owner;
@@ -29,11 +29,6 @@ typedef struct EventGroup{
     uint32_t flags;
     TCB* wait_head;
 } EventGroup;
-
-typedef enum {
-    WAIT_ALL,
-    WAIT_ANY
-} EventWaitMode;
 
 void event_init(EventGroup*);
 void event_set(EventGroup*, uint32_t);

@@ -19,6 +19,11 @@ typedef enum{
     HIGH
 } taskPriority;
 
+typedef enum {
+    WAIT_ALL,
+    WAIT_ANY
+} EventWaitMode;
+
 typedef struct TCB{
     void (*task_function)(void);
 

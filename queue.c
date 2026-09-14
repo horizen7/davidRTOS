@@ -106,7 +106,7 @@ void remove_from_list(TCB* task){ // removes tcb from any list.
 void queue_tick_blocked(unsigned int tick){
     while(blocked_head != NULL && blocked_head->wake_tick <= tick){
         TCB* task = blocked_head;
-        remove_blocked(blocked_head);
+        remove_from_list(blocked_head);
 
         task->state = READY;
         insert_ready(task);
@@ -118,7 +118,7 @@ TCB* pop_ready_queue(void){
         return NULL;
     }
     TCB* task = ready_head;
-    remove_ready(ready_head);
+    remove_from_list(ready_head);
 
     return task;
 }
@@ -128,7 +128,7 @@ TCB* pop_blocked_queue(void){
         return NULL;
     }
     TCB* task = blocked_head;
-    remove_blocked(blocked_head);
+    remove_from_list(blocked_head);
 
     return task;
 }
