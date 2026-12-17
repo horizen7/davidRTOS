@@ -1,5 +1,5 @@
-#ifndef QUEUE_H
-#define QUEUE_H
+#ifndef LIST_H
+#define LIST_H
 
 #include "tcb.h"
 
@@ -10,5 +10,6 @@ void queue_tick_blocked(unsigned int);
 TCB* pop_ready_queue(void);
 TCB* pop_blocked_queue(void);
 void print_queues(void);
+TCB* peek_ready_head(void);
 
 #endif

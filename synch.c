@@ -73,7 +73,7 @@ void mutex_init(Mutex* mutex){
         return;
     }
     if(mutex_count == MAX_MUTEX){
-        printf("### Error: reached max mutex count. ###\n");
+        printf("### Error 1F: reached max mutex count. ###\n");
         return;
     }
     *mutex = (Mutex){
@@ -113,7 +113,7 @@ void mutex_lock(Mutex* mutex){
         return;
     }
     else if(mutex->owner == task){
-        printf("\n### ERROR: relocking mutex with same task. ###\n");
+        printf("\n### ERROR 1D: relocking mutex with same task. ###\n");
         return;
     }
     else{ //  block task, throw into priority-based wait list.
@@ -132,7 +132,7 @@ void mutex_unlock(Mutex* mutex){ // free ownership, pop waitlist and assign new 
         return;
     }
     if(mutex->owner != get_current()){
-        printf("### ERROR: attempting to unlock mutex it does not own. ###\n");
+        printf("### ERROR 1E: attempting to unlock mutex it does not own. ###\n");
         return;
     }
     mutex_release(mutex);

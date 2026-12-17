@@ -19,7 +19,7 @@ Semaphore test_sema;
 void task_create(void (*function)(void), taskPriority priority, char name[]){
     TCB* new_tcb = malloc(sizeof(TCB));
     if(new_tcb == NULL){
-        printf("\n### ERROR: unable to allocate memory. ###\n");
+        printf("\n### ERROR 1B: unable to allocate memory. ###\n");
         return;
     }
     *new_tcb = (TCB){
@@ -40,7 +40,7 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
     }
     else{
         free(new_tcb);
-        printf("\n### ERROR: max task count reached. ###\n");
+        printf("\n### ERROR 1C: max task count reached. ###\n");
         return;
     }
     insert_ready(new_tcb);
@@ -53,7 +53,9 @@ void delete_task(TCB* task){
     for(unsigned int i = 0; i < taskCount; i++){
         if(master_list[i] == task){
             mutex_cleanup(task); // release mutexes owned by task
-            remove_from_list(task);
+            if(task->list_head != NULL){
+                remove_from_list(task);
+            }
             for(unsigned int j = i; j < taskCount - 1; j++){
                 master_list[j] = master_list[j + 1];
             }

@@ -1,4 +1,4 @@
-#include "queue.h"
+#include "list.h"
 #include "tcb.h"
 #include "scheduler.h"
 #include "synch.h"
@@ -85,7 +85,7 @@ void insert_blocked(TCB* task){ // same as above ^^.
 
 void remove_from_list(TCB* task){ // removes tcb from any list.
     if(task == NULL || task->list_head == NULL){
-        printf("\n### ERROR: trying to work with nullpointer or not in list. ###\n");
+        printf("\n### ERROR 1A: trying to work with nullpointer or not in list. ###\n");
         return;
     }
     if(task->prev != NULL){
@@ -145,7 +145,7 @@ void print_queues(void){ // terminal print helper function
         temp = temp->next;
     }
     
-    // for mutex and semaphore blocked tasks.
+    // for mutex and semaphore blocked tasks
     int i;
     for(i = 0; i < taskCount; i++){
         temp = master_list[i];
@@ -160,4 +160,8 @@ void print_queues(void){ // terminal print helper function
         }
     }
     printf("\n");
+}
+
+TCB* peek_ready_head(void){
+    return ready_head;
 }

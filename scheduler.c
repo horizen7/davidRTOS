@@ -7,7 +7,7 @@
 #include "synch.h"
 
 
-unsigned int global_tick;
+volatile unsigned int global_tick;
 static TCB* current_tcb;
 
 static void idle_function(void){
@@ -39,7 +39,7 @@ unsigned int get_global_tick(){
     return global_tick;
 }
 
-static void tick(void){
+void tick(void){
     global_tick++;
     queue_tick_blocked(global_tick);
 }
