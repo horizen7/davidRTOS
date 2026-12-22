@@ -83,7 +83,7 @@ void insert_blocked(TCB* task){ // same as above ^^.
     }
 }
 
-void remove_from_list(TCB* task){ // removes tcb from any list.
+void remove_from_list(TCB* task){ // removes tcb from any list
     if(task == NULL || task->list_head == NULL){
         printf("\n### ERROR 1A: trying to work with nullpointer or not in list. ###\n");
         return;

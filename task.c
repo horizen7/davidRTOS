@@ -1,7 +1,7 @@
 #include "scheduler.h"
 #include "task.h"
 #include "config.h"
-#include "queue.h"
+#include "list.h"
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
