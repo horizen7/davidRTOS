@@ -3,7 +3,7 @@
 #include <stdlib.h>
 #include "scheduler.h"
 #include <stdio.h>
-#include "queue.h"
+#include "list.h"
 #include <stdint.h>
 
 // generic queue and pop

@@ -17,6 +17,7 @@ void insert_ready(TCB* task){
     if(task == NULL){
         return;
     }
+    task->state = READY;
     if(ready_head == NULL){
         ready_head = task;
         task->prev = NULL;
@@ -52,6 +53,7 @@ void insert_blocked(TCB* task){ // same as above ^^.
     if(task == NULL){
         return;
     }
+    task->state = BLOCKED;
     if(blocked_head == NULL){
         blocked_head = task;
         task->prev = NULL;

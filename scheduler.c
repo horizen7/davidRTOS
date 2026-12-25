@@ -47,6 +47,7 @@ void tick(void){
 void scheduler_run(void){
     while(1)
     {
+        /*
         // tick the global count, as long as the current tcb isnt null, run its task.
         // if task was idle task, throw it back into the ready list.
         // else check if current points to null, since delay or yield will throw tcb into respective list.
@@ -70,5 +71,6 @@ void scheduler_run(void){
         }
         delay();
         delay();
+        */
     }
 }

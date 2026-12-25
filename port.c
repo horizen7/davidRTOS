@@ -2,6 +2,8 @@
 #include "scheduler.h"
 #include "list.h"
 
+
+//attribute used tells compiler that the function is acutally used
 __attribute__((used)) uint32_t* pendsv_helper(uint32_t* sp){ //arm's aapcs establishes r0 as first argument, and as first return value
     //sp comes in through r0 because of the abi
     //r0 is currently the psp after storing r4-r11, want to now update current tcb sp
@@ -14,16 +16,17 @@ __attribute__((used)) uint32_t* pendsv_helper(uint32_t* sp){ //arm's aapcs estab
     return current->stack_pointer;
 }
 
+//naked tells compiler not to treat as normal function
 __attribute__((naked)) void PendSV_Handler(void){ //context switching
     __asm volatile(
-        "MRS R0, PSP \n" //move special register psp into r0
-        "STMDB R0!, {R4-R11} \n" //store multiple, decrement before into r0(writeback) values in r4-r11
-        "PUSH {R3, LR} \n" //need to preserve lr from bl, r3 pushed for alignment
-        "BL pendsv_helper \n" //switch to next task
-        "POP {R3, LR} \n"
-        "LDMIA R0!, {R4-R11} \n" //load new tasks stuff
-        "MSR PSP, R0 \n" //after everything update psp
-        "BX LR \n" //return using lr
+        "MRS R0, PSP\n" //move special register psp into r0
+        "STMDB R0!, {R4-R11}\n" //store multiple, decrement before into r0(writeback) values in r4-r11
+        "PUSH {R3, LR}\n" //need to preserve lr from bl, r3 pushed for alignment
+        "BL pendsv_helper\n" //switch to next task
+        "POP {R3, LR}\n"
+        "LDMIA R0!, {R4-R11}\n" //load new tasks stuff
+        "MSR PSP, R0\n" //after everything update psp
+        "BX LR\n" //return using lr
     );
 }
 
@@ -37,4 +40,27 @@ void SysTick_Handler(void){ //hardware timer
     }
 
     return;
+}
+
+uint32_t enter_critical(void){
+    uint32_t state;//return value to avoid confusing shi in nested calls
+    uint32_t disable = 1;//used so that compiler can pick general register
+
+    __asm volatile(
+        "MRS %0, PRIMASK\n"
+        "MSR PRIMASK, %1\n"
+        :"=r"(state)
+        :"r"(disable)
+        :"memory"
+    );
+    return state;
+}
+
+void exit_critical(uint32_t state){//restore last state
+    __asm volatile(
+        "MSR PRIMASK, %0\n"
+        :
+        :"r"(state)
+        :"memory"
+    );
 }

@@ -9,7 +9,7 @@ void remove_from_list(TCB* task);
 void queue_tick_blocked(unsigned int);
 TCB* pop_ready_queue(void);
 TCB* pop_blocked_queue(void);
-void print_queues(void);
+void print_queues(void); //helper
 TCB* peek_ready_head(void);
 
 #endif

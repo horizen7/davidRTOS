@@ -14,7 +14,6 @@ unsigned int taskCount = 0;
 Mutex test_mutex;
 Semaphore test_sema;
 
-// HELPER FUNCTIONS
 
 void task_create(void (*function)(void), taskPriority priority, char name[]){
     TCB* new_tcb = malloc(sizeof(TCB));
@@ -33,7 +32,7 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
         .wait_mode = WAIT_ANY,
         .list_head = NULL
     };
-    strcpy(new_tcb->op_name, name);
+    snprintf(new_tcb->op_name, sizeof(new_tcb->op_name), name);
     if(taskCount < MAX_TASKS){
         master_list[taskCount] = new_tcb;
         taskCount++;
@@ -43,6 +42,14 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
         printf("\n### ERROR 1C: max task count reached. ###\n");
         return;
     }
+    //set initial context then sp
+    uint32_t* sp = &new_tcb->stack[256];
+    *(--sp) = 0x01000000; //xpsr bit 24 set for thumb state
+    *(--sp) = (uint32_t)function & ~1u; //pc starts at the beginning of the function, clear bit 0 for safety
+    *(--sp) = (uint32_t)task_exit;
+
+    new_tcb->stack_pointer = sp;
+
     insert_ready(new_tcb);
 }
 
@@ -92,7 +99,11 @@ void task_yield(void){
     set_current(NULL);
 }
 
-void delay(void){ for(int i = 0; i < 1000000000; i++); }
+void task_exit(void){
+    TCB* curr = get_current();
+    curr->state = DEAD;
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+}
 
 // CUSTOM TASKS
 
