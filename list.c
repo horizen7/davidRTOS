@@ -14,8 +14,8 @@ static int dead_count = 0;
 
 
 void insert_ready(TCB* task){
-    // checking if theres nothing, then if it has higher priority than the head.
-    // then just going through until it finds something less than and inserting itself in the previous position.
+    // checking if theres nothing, then if it has higher priority than the head
+    // then just going through until it finds something less than and inserting itself in the previous position
     if(task == NULL){
         return;
     }
@@ -50,7 +50,7 @@ void insert_ready(TCB* task){
     }
 }
 
-void insert_blocked(TCB* task){ // same as above ^^.
+void insert_blocked(TCB* task){ // same as above ^^
     if(task == NULL){
         return;
     }
@@ -85,7 +85,7 @@ void insert_blocked(TCB* task){ // same as above ^^.
     }
 }
 
-void remove_from_list(TCB* task){ // removes tcb from any list
+void remove_from_list(TCB* task){ //removes tcb from any list
     if(task == NULL || task->list_head == NULL){
         printf("\n### ERROR 1A: trying to work with nullpointer or not in list. ###\n");
         return;
@@ -135,7 +135,7 @@ TCB* pop_blocked_queue(void){
     return task;
 }
 
-void print_queues(void){ // terminal print helper function
+void print_queues(void){ //terminal print helper function
     TCB* temp = ready_head;
     while(temp != NULL){
         printf("READY: %s, %d\n", temp->op_name, temp->priority);
@@ -147,7 +147,7 @@ void print_queues(void){ // terminal print helper function
         temp = temp->next;
     }
     
-    // for mutex and semaphore blocked tasks
+    //for mutex and semaphore blocked tasks
     int i;
     for(i = 0; i < taskCount; i++){
         temp = master_list[i];
@@ -166,12 +166,4 @@ void print_queues(void){ // terminal print helper function
 
 TCB* peek_ready_head(void){
     return ready_head;
-}
-
-void insert_dead(TCB* task){
-    if(task == NULL || dead_count >= MAX_TASKS){
-        return;
-    }
-    dead_list[dead_count] = task;
-    dead_count++;
 }

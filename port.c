@@ -43,7 +43,7 @@ void SysTick_Handler(void){ //hardware timer
 }
 
 uint32_t enter_critical(void){
-    uint32_t state;//return value to avoid confusing shi in nested calls
+    uint32_t state;//return value to avoid conflict during nested calls
     uint32_t disable = 1;//used so that compiler can pick general register
 
     __asm volatile(

@@ -6,16 +6,17 @@
 #include <stdlib.h>
 #include <string.h>
 #include "synch.h"
-
+#include "port.h"
 
 
 TCB master_list[MAX_TASKS];//allocates pool for 15 tcbs
 
 
 void task_create(void (*function)(void), taskPriority priority, char name[]){
-    for(int i = 0; i < MAX_TASKS; i++){
+    for(unsigned int i = 0; i < MAX_TASKS; i++){
         if(!master_list[i].active){
-            TCB new_tcb = (TCB){
+            TCB* new_tcb = &master_list[i];
+            *new_tcb = (TCB){
                 .task_function = function,
                 .state = READY,
                 .priority = priority,
@@ -27,19 +28,17 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
                 .list_head = NULL,
                 .active = true
             };
-            snprintf(new_tcb.op_name, sizeof(new_tcb.op_name), name);
-
-            master_list[i] = new_tcb;
+            snprintf(new_tcb->op_name, sizeof(new_tcb->op_name), "%s", name);
 
             //set initial context then sp
-            uint32_t* sp = &new_tcb.stack[256];
+            uint32_t* sp = &new_tcb->stack[256];
             *(--sp) = 0x01000000; //xpsr bit 24 set for thumb state
             *(--sp) = (uint32_t)function & ~1u; //pc starts at the beginning of the function, clear bit 0 for safety
             *(--sp) = (uint32_t)task_exit;
             //todo
-            new_tcb.stack_pointer = sp;
+            new_tcb->stack_pointer = sp;
 
-            insert_ready(&new_tcb);
+            insert_ready(new_tcb);
 
             break;
         }
@@ -51,8 +50,8 @@ void delete_task(TCB* task){
         return;
     }
     for(unsigned int i = 0; i < taskCount; i++){
-        if(master_list[i] == task){
-            mutex_cleanup(task); // release mutexes owned by task
+        if(&master_list[i] == task){
+            mutex_cleanup(task); //release mutexes owned by task
             if(task->list_head != NULL){
                 remove_from_list(task);
             }
@@ -94,15 +93,31 @@ void task_yield(void){
 
 void task_exit(void){
     TCB* curr = get_current();
+
+    uint32_t state = enter_critical();
     curr->state = DEAD;
+    mutex_cleanup(curr);
+
+    if(curr->list_head != NULL){
+        remove_from_list(curr);
+    }
+    exit_critical(state);
+
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
 void reap_dead(void){
+    uint32_t state=enter_critical();
 
+    for(unsigned int i=0;i<MAX_TASKS;i++){
+        if(master_list[i].state==DEAD){
+            master_list[i].active=false;
+        }
+    }
+    exit_critical(state);
 }
 
-// CUSTOM TASKS
+//CUSTOM TASKS
 
 void high_task(void){
     printf("high: hello\n\n");
