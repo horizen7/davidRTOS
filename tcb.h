@@ -41,6 +41,7 @@ typedef struct TCB{
 
     uint32_t stack[256] __attribute__((aligned(8)));//stacks are 1024 bytes, aligned to 8 for convenience
     uint32_t* stack_pointer;
+    bool active;
 } TCB;
 
 #endif

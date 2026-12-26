@@ -8,6 +8,8 @@
 
 static TCB* ready_head = NULL;
 static TCB* blocked_head = NULL;
+static TCB* dead_list[MAX_TASKS];
+static int dead_count = 0;
 
 
 
@@ -17,7 +19,6 @@ void insert_ready(TCB* task){
     if(task == NULL){
         return;
     }
-    task->state = READY;
     if(ready_head == NULL){
         ready_head = task;
         task->prev = NULL;
@@ -53,7 +54,6 @@ void insert_blocked(TCB* task){ // same as above ^^.
     if(task == NULL){
         return;
     }
-    task->state = BLOCKED;
     if(blocked_head == NULL){
         blocked_head = task;
         task->prev = NULL;
@@ -166,4 +166,12 @@ void print_queues(void){ // terminal print helper function
 
 TCB* peek_ready_head(void){
     return ready_head;
+}
+
+void insert_dead(TCB* task){
+    if(task == NULL || dead_count >= MAX_TASKS){
+        return;
+    }
+    dead_list[dead_count] = task;
+    dead_count++;
 }

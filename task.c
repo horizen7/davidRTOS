@@ -9,48 +9,41 @@
 
 
 
-TCB* master_list[MAX_TASKS];
-unsigned int taskCount = 0;
-Mutex test_mutex;
-Semaphore test_sema;
+TCB master_list[MAX_TASKS];//allocates pool for 15 tcbs
 
 
 void task_create(void (*function)(void), taskPriority priority, char name[]){
-    TCB* new_tcb = malloc(sizeof(TCB));
-    if(new_tcb == NULL){
-        printf("\n### ERROR 1B: unable to allocate memory. ###\n");
-        return;
-    }
-    *new_tcb = (TCB){
-        .task_function = function,
-        .state = READY,
-        .priority = priority,
-        .wake_tick = 0,
-        .next = NULL,
-        .prev = NULL,
-        .wait_flags = 0,
-        .wait_mode = WAIT_ANY,
-        .list_head = NULL
-    };
-    snprintf(new_tcb->op_name, sizeof(new_tcb->op_name), name);
-    if(taskCount < MAX_TASKS){
-        master_list[taskCount] = new_tcb;
-        taskCount++;
-    }
-    else{
-        free(new_tcb);
-        printf("\n### ERROR 1C: max task count reached. ###\n");
-        return;
-    }
-    //set initial context then sp
-    uint32_t* sp = &new_tcb->stack[256];
-    *(--sp) = 0x01000000; //xpsr bit 24 set for thumb state
-    *(--sp) = (uint32_t)function & ~1u; //pc starts at the beginning of the function, clear bit 0 for safety
-    *(--sp) = (uint32_t)task_exit;
+    for(int i = 0; i < MAX_TASKS; i++){
+        if(!master_list[i].active){
+            TCB new_tcb = (TCB){
+                .task_function = function,
+                .state = READY,
+                .priority = priority,
+                .wake_tick = 0,
+                .next = NULL,
+                .prev = NULL,
+                .wait_flags = 0,
+                .wait_mode = WAIT_ANY,
+                .list_head = NULL,
+                .active = true
+            };
+            snprintf(new_tcb.op_name, sizeof(new_tcb.op_name), name);
 
-    new_tcb->stack_pointer = sp;
+            master_list[i] = new_tcb;
 
-    insert_ready(new_tcb);
+            //set initial context then sp
+            uint32_t* sp = &new_tcb.stack[256];
+            *(--sp) = 0x01000000; //xpsr bit 24 set for thumb state
+            *(--sp) = (uint32_t)function & ~1u; //pc starts at the beginning of the function, clear bit 0 for safety
+            *(--sp) = (uint32_t)task_exit;
+            //todo
+            new_tcb.stack_pointer = sp;
+
+            insert_ready(&new_tcb);
+
+            break;
+        }
+    }
 }
 
 void delete_task(TCB* task){
@@ -103,6 +96,10 @@ void task_exit(void){
     TCB* curr = get_current();
     curr->state = DEAD;
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+}
+
+void reap_dead(void){
+
 }
 
 // CUSTOM TASKS
