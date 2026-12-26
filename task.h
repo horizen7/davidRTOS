@@ -7,7 +7,6 @@
 void task_delay(int);
 void task_yield(void);
 void task_create(void (*function)(void), taskPriority priority, char[]);
-void delete_task(TCB*);
 void delay(void);
 void task_exit(void);
 void reap_dead(void);

@@ -13,6 +13,8 @@ TCB master_list[MAX_TASKS];//allocates pool for 15 tcbs
 
 
 void task_create(void (*function)(void), taskPriority priority, char name[]){
+    uint32_t state=enter_critical();
+
     for(unsigned int i = 0; i < MAX_TASKS; i++){
         if(!master_list[i].active){
             TCB* new_tcb = &master_list[i];
@@ -28,6 +30,7 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
                 .list_head = NULL,
                 .active = true
             };
+            exit_critical(state);
             snprintf(new_tcb->op_name, sizeof(new_tcb->op_name), "%s", name);
 
             //set initial context then sp
@@ -35,39 +38,19 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
             *(--sp) = 0x01000000; //xpsr bit 24 set for thumb state
             *(--sp) = (uint32_t)function & ~1u; //pc starts at the beginning of the function, clear bit 0 for safety
             *(--sp) = (uint32_t)task_exit;
-            //todo
+            for(unsigned int j=0;j<13;j++){//combining both r0-r3 and r4-r11
+                *(--sp)=0;
+            }
             new_tcb->stack_pointer = sp;
 
+            state=enter_critical();
             insert_ready(new_tcb);
+            exit_critical(state);
 
-            break;
-        }
-    }
-}
-
-void delete_task(TCB* task){
-    if(task == NULL){
-        return;
-    }
-    for(unsigned int i = 0; i < taskCount; i++){
-        if(&master_list[i] == task){
-            mutex_cleanup(task); //release mutexes owned by task
-            if(task->list_head != NULL){
-                remove_from_list(task);
-            }
-            for(unsigned int j = i; j < taskCount - 1; j++){
-                master_list[j] = master_list[j + 1];
-            }
-            if(task == get_current()){
-                set_current(NULL);
-            }
-            free(task);
-            taskCount--;
-            master_list[taskCount] = NULL;
-            
             return;
         }
     }
+    exit_critical(state);
 }
 
 void task_delay(int wait){
