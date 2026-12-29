@@ -9,6 +9,8 @@
 
 volatile unsigned int global_tick;
 static TCB* current_tcb;
+static uint32_t boot_stack[32]__attribute__((aligned(8)));//boot stack so thread mode can safetly switch from msp to psp
+
 
 static void idle_function(void){
     while(1){
@@ -48,32 +50,14 @@ void tick(void){
 }
 
 void scheduler_run(void){
-    while(1)
-    {
-        /* SIMULATED SCHEDULE RUNNER
-        // tick the global count, as long as the current tcb isnt null, run its task.
-        // if task was idle task, throw it back into the ready list.
-        // else check if current points to null, since delay or yield will throw tcb into respective list.
-        tick();
-        TCB* task = pop_ready_queue();
-        current_tcb = task;
-        if(task != NULL)
-        {
-            task->state = RUNNING;
-            scheduler_print();
-            task->task_function();
-            
-            if(task->priority == IDLE_PRIORITY){
-                task->state = READY;
-                insert_ready(task);
-            }
-            else if(current_tcb != NULL){
-                task->state = TERMINATED;
-                delete_task(task);
-            }
-        }
-        delay();
-        delay();
-        */
-    }
+    __disable_irq();
+    SysTick_Config(SystemCoreClock / 1000);
+    NVIC_SetPriority(SysTick_IRQn, (1U << __NVIC_PRIO_BITS) - 2U);
+    NVIC_SetPriority(PendSV_IRQn, (1U << __NVIC_PRIO_BITS) - 1U);//set systick one priority higher than pendsv
+    __set_PSP((uint32_t)&boot_stack[32]);
+    __set_CONTROL(__get_CONTROL()|2);//set psp for thread mode
+    __ISB();//instruction synch barrier, tldr update processor state
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+    __enable_irq();
+    while(1);
 }

@@ -12,12 +12,14 @@ __attribute__((used)) uint32_t* pendsv_helper(uint32_t* sp){ //arm's aapcs estab
     current->stack_pointer = sp;
     if(current->state==RUNNING){
         current->state=READY;
+        insert_ready(current);
     }
     //get next task
     current = pop_ready_queue();
+    current->state=RUNNING;
     set_current(current);
     exit_critical(key);
-    
+
     return current->stack_pointer;
 }
 
