@@ -11,7 +11,10 @@ volatile unsigned int global_tick;
 static TCB* current_tcb;
 
 static void idle_function(void){
-    printf("waiting...\n\n");
+    while(1){
+        reap_dead();//clearing up dead tcb in memory
+        __WFI();//wait for interrupt
+    }
 }
 
 void scheduler_init(void){

@@ -8,8 +8,6 @@
 
 static TCB* ready_head = NULL;
 static TCB* blocked_head = NULL;
-static TCB* dead_list[MAX_TASKS];
-static int dead_count = 0;
 
 
 

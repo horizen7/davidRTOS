@@ -9,11 +9,11 @@
 #include "port.h"
 
 
-TCB master_list[MAX_TASKS];//allocates pool for 15 tcbs
+TCB master_list[MAX_TASKS];//allocates pool for 8 tcbs
 
 
 void task_create(void (*function)(void), taskPriority priority, char name[]){
-    uint32_t state=enter_critical();
+    uint32_t key=enter_critical();
 
     for(unsigned int i = 0; i < MAX_TASKS; i++){
         if(!master_list[i].active){
@@ -30,7 +30,7 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
                 .list_head = NULL,
                 .active = true
             };
-            exit_critical(state);
+            exit_critical(key);
             snprintf(new_tcb->op_name, sizeof(new_tcb->op_name), "%s", name);
 
             //set initial context then sp
@@ -43,61 +43,66 @@ void task_create(void (*function)(void), taskPriority priority, char name[]){
             }
             new_tcb->stack_pointer = sp;
 
-            state=enter_critical();
+            key=enter_critical();
             insert_ready(new_tcb);
-            exit_critical(state);
+            exit_critical(key);
 
             return;
         }
     }
-    exit_critical(state);
+    exit_critical(key);
 }
 
 void task_delay(int wait){
-    if(get_current() == NULL){
+    if(get_current() == NULL||wait<=0){
         return;
     }
+    uint32_t key=enter_critical();
+
     TCB* task = get_current();
     task->wake_tick = get_global_tick() + wait;
     task->state = BLOCKED;
+    remove_from_list(task);
     insert_blocked(task);
-    set_current(NULL);
+    
+    exit_critical(key);
+
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
 void task_yield(void){
     if(get_current() == NULL){
         return;
     }
-    TCB* task = get_current();
-    task->state = READY;
-    insert_ready(task);
-    set_current(NULL);
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
 void task_exit(void){
     TCB* curr = get_current();
 
-    uint32_t state = enter_critical();
+    uint32_t key = enter_critical();
     curr->state = DEAD;
     mutex_cleanup(curr);
 
     if(curr->list_head != NULL){
         remove_from_list(curr);
     }
-    exit_critical(state);
+    exit_critical(key);
 
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+
+    while(1)__WFI();
 }
 
 void reap_dead(void){
-    uint32_t state=enter_critical();
+    uint32_t key=enter_critical();
 
     for(unsigned int i=0;i<MAX_TASKS;i++){
         if(master_list[i].state==DEAD){
             master_list[i].active=false;
         }
     }
-    exit_critical(state);
+    exit_critical(key);
 }
 
 //CUSTOM TASKS

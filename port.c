@@ -7,12 +7,17 @@
 __attribute__((used)) uint32_t* pendsv_helper(uint32_t* sp){ //arm's aapcs establishes r0 as first argument, and as first return value
     //sp comes in through r0 because of the abi
     //r0 is currently the psp after storing r4-r11, want to now update current tcb sp
+    uint32_t key=enter_critical();
     TCB* current = get_current();
     current->stack_pointer = sp;
-
+    if(current->state==RUNNING){
+        current->state=READY;
+    }
     //get next task
     current = pop_ready_queue();
     set_current(current);
+    exit_critical(key);
+    
     return current->stack_pointer;
 }
 
@@ -35,7 +40,7 @@ void SysTick_Handler(void){ //hardware timer
     //request pendsv handler if current task is lower priority than newly unblocked task
     TCB* head = peek_ready_head();
     TCB* current = get_current();
-    if(head != NULL && (current == NULL || current->priority < head->priority)){
+    if(head != NULL && (current == NULL || current->priority <= head->priority)){
         SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
     }
 
@@ -44,12 +49,12 @@ void SysTick_Handler(void){ //hardware timer
 
 uint32_t enter_critical(void){
     uint32_t state;//return value to avoid conflict during nested calls
-    uint32_t disable = 1;//used so that compiler can pick general register
+    uint32_t disable = 1;//used so compiler can pick general register
 
     __asm volatile(
         "MRS %0, PRIMASK\n"
         "MSR PRIMASK, %1\n"
-        :"=r"(state)
+        :"=&r"(state)//=&r because the compiler could pick the same general register
         :"r"(disable)
         :"memory"
     );
