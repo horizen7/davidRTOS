@@ -62,9 +62,8 @@ void task_delay(int wait){
     TCB* task = get_current();
     task->wake_tick = get_global_tick() + wait;
     task->state = BLOCKED;
-    remove_from_list(task);
     insert_blocked(task);
-    
+
     exit_critical(key);
 
     SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
@@ -107,40 +106,3 @@ void reap_dead(void){
 
 //CUSTOM TASKS
 
-void high_task(void){
-    printf("high: hello\n\n");
-}
-void delay_task(void){
-    printf("delay: sleeping for 3 ticks\n\n");
-    task_delay(4);
-}
-void yield_task(void){
-    printf("yield: yielding\n\n");
-    //task_yield();
-}
-void mutex_locker(void){
-    printf("mutex_locker: locking mutex\n\n");
-    mutex_lock(&test_mutex);
-}
-void mutex_unlocker(void){
-    printf("mutex_unlocker: unlocking\n\n");
-    mutex_unlock(&test_mutex);
-}
-void mutex_waiter(void){
-    printf("mutex_waiter: trying mutex\n\n");
-    mutex_lock(&test_mutex);
-
-    //printf("acquired mutex\n\n");
-    //mutex_unlock(&test_mutex);
-}
-void sema_waiter(void){
-    sema_wait(&test_sema);
-    printf("sema_waiter: waiting for token, count = %d\n\n", sema_count(&test_sema));
-}
-void sema_poster(void){
-    sema_post(&test_sema);
-    printf("sema_poster: posting semaphore, count = %d\n\n", sema_count(&test_sema));
-}
-void quick_task(void){
-    printf("quick: done, terminating\n\n");
-}

@@ -6,9 +6,9 @@
 #include "list.h"
 #include <stdint.h>
 
-// generic queue and pop
+// generic push and pop
 
-static void synch_queue_insert(TCB** head, TCB* task){
+static void synch_push(TCB** head, TCB* task){
     if(head == NULL || task == NULL){
         return;
     }
@@ -118,7 +118,7 @@ void mutex_lock(Mutex* mutex){
     }
     else{ //  block task, throw into priority-based wait list.
         task->state = BLOCKED_MUTEX;
-        synch_queue_insert(&mutex->wait_head, task);
+        synch_push(&mutex->wait_head, task);
         set_current(NULL);
     }
     
@@ -192,7 +192,7 @@ void sema_wait(Semaphore* sema){ // task asking for token, behave based on count
 
         // at this point the scheduler should move onto the next task.
         task->state = BLOCKED_SEMAPHORE;
-        synch_queue_insert(&sema->wait_head, task);
+        synch_push(&sema->wait_head, task);
         set_current(NULL);
     }
 }
@@ -306,7 +306,7 @@ void event_wait(EventGroup* event_group, uint32_t event, EventWaitMode mode){ //
         return;
     }
     task->state = BLOCKED_EVENT;
-    synch_queue_insert(&event_group->wait_head, task);
+    synch_push(&event_group->wait_head, task);
     set_current(NULL);
 }
 

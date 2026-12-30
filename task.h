@@ -12,15 +12,7 @@ void task_exit(void);
 void reap_dead(void);
 
 // CUSTOM TASKS
-void high_task(void);
-void delay_task(void);
-void yield_task(void);
-void mutex_locker(void);
-void mutex_unlocker(void);
-void mutex_waiter(void);
-void sema_waiter(void);
-void sema_poster(void);
-void quick_task(void);
+
 
 extern TCB* master_list[];
 extern unsigned int taskCount;

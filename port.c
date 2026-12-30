@@ -38,6 +38,7 @@ __attribute__((naked)) void PendSV_Handler(void){ //context switching
 }
 
 void SysTick_Handler(void){ //hardware timer
+    uint32_t key=enter_critical();
     tick();
     //request pendsv handler if current task is lower priority than newly unblocked task
     TCB* head = peek_ready_head();
@@ -45,7 +46,7 @@ void SysTick_Handler(void){ //hardware timer
     if(head != NULL && (current == NULL || current->priority <= head->priority)){
         SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
     }
-
+    exit_critical(key);
     return;
 }
 
