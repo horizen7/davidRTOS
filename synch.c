@@ -1,12 +1,12 @@
 #include "synch.h"
 #include "tcb.h"
-#include <stdlib.h>
+#include <stddef.h>
 #include "scheduler.h"
-#include <stdio.h>
 #include "list.h"
 #include <stdint.h>
+#include "port.h"
 
-// generic push and pop
+//generic push, pop, wake/preempt
 
 static void synch_push(TCB** head, TCB* task){
     if(head == NULL || task == NULL){
@@ -63,7 +63,17 @@ static TCB* synch_pop(TCB** head){
     return task;
 }
 
-// MUTEX 
+static void wake(TCB* task){//used to wake tasks after synch prim event, check if preemption necessary
+    task->state=READY;
+    insert_ready(task);
+
+    TCB* current=get_current();
+    if(current!=NULL&&task->priority>current->priority){
+        SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
+    }
+}
+
+//MUTEX 
 
 static Mutex* mutex_list[MAX_MUTEX];
 static uint16_t mutex_count = 0;
@@ -73,9 +83,9 @@ void mutex_init(Mutex* mutex){
         return;
     }
     if(mutex_count == MAX_MUTEX){
-        printf("### Error 1F: reached max mutex count. ###\n");
         return;
     }
+    uint32_t key=enter_critical();
     *mutex = (Mutex){
             .owner = NULL,
             .wait_head = NULL,
@@ -83,9 +93,10 @@ void mutex_init(Mutex* mutex){
     // now adding to master list
     mutex_list[mutex_count] = mutex;
     mutex_count++;
+    exit_critical(key);
 }
 
-static void mutex_release(Mutex* mutex){ // internal function that actually reassigns ownership
+static void mutex_release(Mutex* mutex){ //internal function that reassigns ownership
     if(mutex == NULL){
         return;
     }
@@ -93,63 +104,69 @@ static void mutex_release(Mutex* mutex){ // internal function that actually reas
         mutex->owner = NULL;
         return;
     }
-
     TCB* task = synch_pop(&mutex->wait_head);
     mutex->owner = task;
     if(task != NULL){
-        task->state = READY;
-        insert_ready(task);
+        wake(task);
     }
 }
 
 void mutex_lock(Mutex* mutex){
+    uint32_t key=enter_critical();
     TCB* task = get_current();
 
     if(mutex == NULL || task == NULL){
+        exit_critical(key);
         return;
     }
     else if(mutex->owner == NULL){
         mutex->owner = task;
+        exit_critical(key);
         return;
     }
     else if(mutex->owner == task){
-        printf("\n### ERROR 1D: relocking mutex with same task. ###\n");
+        exit_critical(key);
         return;
     }
-    else{ //  block task, throw into priority-based wait list.
+    else{//block task, throw into priority-based wait list and pend pendsv
         task->state = BLOCKED_MUTEX;
         synch_push(&mutex->wait_head, task);
-        set_current(NULL);
+        exit_critical(key);
+        SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
     }
-    
 }
 
-void mutex_unlock(Mutex* mutex){ // free ownership, pop waitlist and assign new king.
+void mutex_unlock(Mutex* mutex){ //free ownership, pop waitlist and assign new king
     if(mutex == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     if(mutex->owner == NULL){
+        exit_critical(key);
         return;
     }
     if(mutex->owner != get_current()){
-        printf("### ERROR 1E: attempting to unlock mutex it does not own. ###\n");
+        exit_critical(key);
         return;
     }
     mutex_release(mutex);
+    exit_critical(key);
 }
 
-void mutex_cleanup(TCB* task){ // look through master list of mutex check if it matches the owner of any release as necessary
+void mutex_cleanup(TCB* task){ //look through mutex registry, check if it matches the owner of any release as necessary
     if(task == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     for(uint16_t i = 0; i < mutex_count; i++){
         if(mutex_list[i]->owner == task){
             mutex_release(mutex_list[i]);
         }
     }
+    exit_critical(key);
 }
 
-// SEMAPHORE
+//SEMAPHORE
 
 void sema_init(Semaphore* sema, unsigned int count){
     if(sema == NULL){
@@ -161,39 +178,43 @@ void sema_init(Semaphore* sema, unsigned int count){
         };
 }
 
-void sema_post(Semaphore* sema){ // pop waitlist and insert ready, if no queue increment count.
+void sema_post(Semaphore* sema){ //pop waitlist and insert ready, if no queue increment count
     if(sema == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     if(sema->wait_head != NULL){
         TCB* task = synch_pop(&sema->wait_head);
         if(task != NULL){
-            task->state = READY;
-            insert_ready(task);
+            wake(task);
         }
     }
     else{
         sema->count++;
     }
+    exit_critical(key);
 }
 
-void sema_wait(Semaphore* sema){ // task asking for token, behave based on count.
+void sema_wait(Semaphore* sema){ //task asking for token, behave based on count
     if(sema == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     if(sema->count > 0){
         sema->count--;
+        exit_critical(key);
     }
     else{
         TCB* task = get_current();
         if(task == NULL){
+            exit_critical(key);
             return;
         }
-
-        // at this point the scheduler should move onto the next task.
+        //at this point the scheduler should move onto the next task
         task->state = BLOCKED_SEMAPHORE;
         synch_push(&sema->wait_head, task);
-        set_current(NULL);
+        exit_critical(key);
+        SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
     }
 }
 
@@ -204,8 +225,8 @@ unsigned int sema_count(Semaphore* sema){
     return sema->count;
 }
 
-// EVENT FLAGS
-// want to initialize, set, clear, read, and wait.
+//EVENT FLAGS
+//want to initialize, set, clear, read, and wait
 
 void event_init(EventGroup* event_group){
     if(event_group == NULL){
@@ -217,7 +238,7 @@ void event_init(EventGroup* event_group){
     };
 }
 
-static void event_single(EventGroup* event_group, TCB* task){ // detach event from waitlist
+static void event_single(EventGroup* event_group, TCB* task){ //detach event from waitlist
     if(event_group == NULL || task == NULL){
         return;
     }
@@ -252,16 +273,14 @@ static void event_check(EventGroup* event_group, uint32_t event){
 
         if(task->wait_flags & event){
             if(task->wait_mode == WAIT_ANY){
-                // take out of wait list then insert ready
+                //take out of wait list then insert ready
                 event_single(event_group, task);
-                task->state = READY;
-                insert_ready(task);
+                wake(task);
             }
             else if(task->wait_mode == WAIT_ALL){
                 if((event_group->flags & task->wait_flags) == task->wait_flags){ // checking for WAIT_ALL
                     event_single(event_group, task);
-                    task->state = READY;
-                    insert_ready(task);
+                    wake(task);
                 }
             }
         }
@@ -273,18 +292,22 @@ void event_set(EventGroup* event_group, uint32_t event){ // sets the respective 
     if(event_group == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     event_group->flags |= event;
     event_check(event_group, event);
+    exit_critical(key);
 }
 
 void event_clear(EventGroup* event_group, uint32_t event){
     if(event_group == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     event_group->flags &= ~event;
+    exit_critical(key);
 }
 
-void event_wait(EventGroup* event_group, uint32_t event, EventWaitMode mode){ // if the event hasnt happened, throw into blocked queue
+void event_wait(EventGroup* event_group, uint32_t event, EventWaitMode mode){ //if the event hasnt happened, throw into blocked queue
     if(event_group == NULL){
         return;
     }
@@ -292,22 +315,24 @@ void event_wait(EventGroup* event_group, uint32_t event, EventWaitMode mode){ //
     if(task == NULL){
         return;
     }
+    uint32_t key=enter_critical();
     task->wait_flags = event;
     task->wait_mode = mode;
 
     if(mode == WAIT_ANY){
         if((event_group->flags & event) != 0){
-            printf("Event conditions met.\n");
+            exit_critical(key);
             return;
         }
     }
-    else if((event_group->flags & event) == event){ // WAIT_ALL
-        printf("Event conditions met.\n");
+    else if((event_group->flags & event) == event){ //WAIT_ALL
+        exit_critical(key);
         return;
     }
     task->state = BLOCKED_EVENT;
     synch_push(&event_group->wait_head, task);
-    set_current(NULL);
+    exit_critical(key);
+    SCB->ICSR = SCB_ICSR_PENDSVSET_Msk;
 }
 
 uint32_t event_get(EventGroup* event_group, uint32_t event){
